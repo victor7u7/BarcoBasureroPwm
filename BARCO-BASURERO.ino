@@ -2,26 +2,25 @@
 BluetoothSerial BT;
 
 // ===== Pines ESP32 =====
-int IN1 = 25;   // Motor principal avance
-int IN2 = 26;   // Motor principal avance
-int ENA = 32;   // Control de velocidad para los motores de avance
-int IN3 = 27;   // Banda control
-int IN4 = 14;   // Banda control
-int ENB = 33;   // Control de velocidad banda
+int IN1 = 25;   // Motor izquierdo avance
+int IN2 = 26;   // Motor izquierdo retroceso
+int ENA = 32;   // PWM motor izquierdo
 
-int pwmMotor = 0;       // Velocidad actual motor
-int pwmBanda = 0;       // Velocidad actual banda
-int pwmMax = 250;       // Máximo PWM
+int IN3 = 27;   // Motor derecho avance
+int IN4 = 14;   // Motor derecho retroceso
+int ENB = 33;   // PWM motor derecho
+
+int pwmIzq = 0;       // Velocidad actual motor izquierdo
+int pwmDer = 0;       // Velocidad actual motor derecho
+int pwmMax = 255;     // Máximo PWM
 
 // ==================== Objetivos ====================
-int targetMotor = 0;    // PWM objetivo motor
-int targetBanda = 0;    // PWM objetivo banda
+int targetIzq = 0;    
+int targetDer = 0;    
 
 // Configuración de la rampa
-int stepMotor = 1;      
-unsigned long rampMotorInterval = 10; // ms
-int stepBanda = 1;
-unsigned long rampBandaInterval = 5; // ms
+int stepMotor = 5;      
+unsigned long rampInterval = 10; // ms
 
 void setup() {
   Serial.begin(9600);
@@ -36,7 +35,6 @@ void setup() {
   pinMode(ENB, OUTPUT);
 
   StopMotores();
-  bandaDesactivada();
 }
 
 void loop() {
@@ -48,53 +46,49 @@ void loop() {
     switch (cmd) {
       case 'F': adelante(); break;
       case 'B': atras(); break;
+      case 'R': derecha(); break;
+      case 'L': izquierda(); break;
       case 'S': StopMotores(); break;
-      case 'X': bandaActiva(); break;
-      case 'x': bandaDesactivada(); break;
     }
   }
 
-  // ==================== Rampa Motor ====================
-  static unsigned long lastMotorRamp = 0;
-  if (millis() - lastMotorRamp >= rampMotorInterval) {
-    lastMotorRamp = millis();
+  // ==================== Rampa Izquierdo ====================
+  static unsigned long lastRampIzq = 0;
+  if (millis() - lastRampIzq >= rampInterval) {
+    lastRampIzq = millis();
 
-    if (pwmMotor < targetMotor) {
-      pwmMotor += stepMotor;
-      if (pwmMotor > targetMotor) pwmMotor = targetMotor;
-    } 
-    else if (pwmMotor > targetMotor) {
-      pwmMotor -= stepMotor;
-      if (pwmMotor < targetMotor) pwmMotor = targetMotor;
+    if (pwmIzq < targetIzq) {
+      pwmIzq += stepMotor;
+      if (pwmIzq > targetIzq) pwmIzq = targetIzq;
+    } else if (pwmIzq > targetIzq) {
+      pwmIzq -= stepMotor;
+      if (pwmIzq < targetIzq) pwmIzq = targetIzq;
     }
 
-    analogWrite(ENA, pwmMotor);
+    analogWrite(ENA, pwmIzq);
 
-    // Apaga pines si pwmMotor llegó a 0
-    if (pwmMotor == 0) {
+    if (pwmIzq == 0) {
       digitalWrite(IN1, LOW);
       digitalWrite(IN2, LOW);
     }
   }
 
-  // ==================== Rampa Banda ====================
-  static unsigned long lastBandaRamp = 0;
-  if (millis() - lastBandaRamp >= rampBandaInterval) {
-    lastBandaRamp = millis();
+  // ==================== Rampa Derecho ====================
+  static unsigned long lastRampDer = 0;
+  if (millis() - lastRampDer >= rampInterval) {
+    lastRampDer = millis();
 
-    if (pwmBanda < targetBanda) {
-      pwmBanda += stepBanda;
-      if (pwmBanda > targetBanda) pwmBanda = targetBanda;
-    } 
-    else if (pwmBanda > targetBanda) {
-      pwmBanda -= stepBanda;
-      if (pwmBanda < targetBanda) pwmBanda = targetBanda;
+    if (pwmDer < targetDer) {
+      pwmDer += stepMotor;
+      if (pwmDer > targetDer) pwmDer = targetDer;
+    } else if (pwmDer > targetDer) {
+      pwmDer -= stepMotor;
+      if (pwmDer < targetDer) pwmDer = targetDer;
     }
 
-    analogWrite(ENB, pwmBanda);
+    analogWrite(ENB, pwmDer);
 
-    // Apaga pines si pwmBanda llegó a 0
-    if (pwmBanda == 0) {
+    if (pwmDer == 0) {
       digitalWrite(IN3, LOW);
       digitalWrite(IN4, LOW);
     }
@@ -103,28 +97,43 @@ void loop() {
 
 // ==================== FUNCIONES ====================
 void adelante() {
+  // Ambos motores hacia adelante
   digitalWrite(IN1, HIGH);
   digitalWrite(IN2, LOW);
-  targetMotor = pwmMax;   // objetivo al máximo
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+  targetIzq = pwmMax;
+  targetDer = pwmMax;
 }
 
 void atras() {
+  // Ambos motores hacia atrás
   digitalWrite(IN1, LOW);
   digitalWrite(IN2, HIGH);
-  targetMotor = pwmMax;   // objetivo al máximo
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+  targetIzq = pwmMax;
+  targetDer = pwmMax;
 }
 
 void StopMotores() {
-  targetMotor = 0;        // la rampa bajará poco a poco
+  targetIzq = 0;
+  targetDer = 0;
 }
 
-void bandaActiva() {
+void derecha() {
+  // Solo motor izquierdo avanza
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  targetIzq = pwmMax;
+  targetDer = 0;
+}
+
+void izquierda() {
+  // Solo motor derecho avanza
   digitalWrite(IN3, HIGH);
   digitalWrite(IN4, LOW);
-  targetBanda = pwmMax;   // objetivo al máximo
-}
-
-void bandaDesactivada() {
-  targetBanda = 0;        // la rampa bajará poco a poco
+  targetDer = pwmMax;
+  targetIzq = 0;
 }
 
